@@ -18,10 +18,15 @@ import {
 export default function AcademicsPage({ onNavigate }) {
   const [databaseAcademic, setDatabaseAcademic] = useState(null);
   const [databaseSubjects, setDatabaseSubjects] = useState([]);
+  const [subjectTypes, setSubjectTypes] = useState([]);
+  const [subjectDepartments, setSubjectDepartments] = useState([]);
+  const [subjectSearch, setSubjectSearch] = useState("");
+  const [subjectType, setSubjectType] = useState("");
+  const [subjectDepartment, setSubjectDepartment] = useState("");
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([api.get("/academics"), api.get("/subject")]).then(([academicResult, subjectsResult]) => {
+    Promise.allSettled([api.get("/academics"), api.get("/subject"), api.get("/subject/getSubjectTypes"), api.get("/subject/getDepartmentNames")]).then(([academicResult, subjectsResult, typesResult, departmentsResult]) => {
       if (!active) return;
       if (academicResult.status === "fulfilled") {
         const data = unwrapApiData(academicResult.value);
@@ -31,68 +36,25 @@ export default function AcademicsPage({ onNavigate }) {
         const data = unwrapApiData(subjectsResult.value);
         if (Array.isArray(data)) setDatabaseSubjects(data);
       }
+      if (typesResult.status === "fulfilled") {
+        const data = unwrapApiData(typesResult.value);
+        if (Array.isArray(data)) setSubjectTypes(data);
+      }
+      if (departmentsResult.status === "fulfilled") {
+        const data = unwrapApiData(departmentsResult.value);
+        if (Array.isArray(data)) setSubjectDepartments(data);
+      }
     });
     return () => { active = false; };
   }, []);
 
-  const syllabusData = [
-    {
-      branch: "Computer Science & Engineering",
-      sem1: "Math I, Physics I, CPP, Communication",
-      sem2: "Math II, Physics II, OOP, Environment",
-      sem3: "DBMS, Data Structure, Digital Electronics",
-      sem4: "Computer Networks, Java, Operating Systems",
-      sem5: "Web Tech, Software Engg, Microprocessor",
-      sem6: "Project Work, Industrial Training, IoT",
-    },
-    {
-      branch: "Mechanical Engineering",
-      sem1: "Math I, Physics I, Workshop Practice",
-      sem2: "Math II, Engg Drawing, Material Science",
-      sem3: "Thermodynamics, Strength of Materials",
-      sem4: "Fluid Mechanics, Theory of Machines",
-      sem5: "Machine Design, Thermal Engineering",
-      sem6: "CAD/CAM, Project Work, Industrial Training",
-    },
-    {
-      branch: "Civil Engineering",
-      sem1: "Math I, Physics I, Engg Drawing",
-      sem2: "Math II, Physics II, Building Material",
-      sem3: "Surveying I, Structural Mechanics",
-      sem4: "Surveying II, Geotechnical Engg, Concrete",
-      sem5: "Highway Engg, Hydraulics, Water Supply",
-      sem6: "Project Work, Estimation, Industrial Training",
-    },
-    {
-      branch: "Electrical Engineering",
-      sem1: "Math I, Physics I, Electrical Basics",
-      sem2: "Math II, Physics II, Network Theorems",
-      sem3: "Electrical Machines I, Measurements",
-      sem4: "Electrical Machines II, Power Systems",
-      sem5: "Power Electronics, Control Systems",
-      sem6: "Project Work, Industrial Training, Switchgears",
-    },
-  ];
-
-  const calendarData = [
-    { month: "July", event: "Commencement of Odd Semester (1st, 3rd, 5th)", date: "15 July 2024" },
-    { month: "August", event: "Internal Assessment - I", date: "20 Aug 2024" },
-    { month: "September", event: "Internal Assessment - II", date: "25 Sep 2024" },
-    { month: "November", event: "SBTE Bihar Odd Semester Examinations", date: "10 Nov 2024" },
-    { month: "December", event: "Winter Break & Result Declaration", date: "24 Dec 2024" },
-    { month: "January", event: "Commencement of Even Semester (2nd, 4th, 6th)", date: "02 Jan 2025" },
-    { month: "May", event: "SBTE Bihar Even Semester Examinations", date: "15 May 2025" },
-  ];
-
-  const gradingSystem = [
-    { range: "90 - 100", grade: "O", points: "10", status: "Outstanding" },
-    { range: "80 - 89", grade: "A+", points: "9", status: "Excellent" },
-    { range: "70 - 79", grade: "A", points: "8", status: "Very Good" },
-    { range: "60 - 69", grade: "B+", points: "7", status: "Good" },
-    { range: "50 - 59", grade: "B", points: "6", status: "Above Average" },
-    { range: "40 - 49", grade: "C", points: "5", status: "Pass" },
-    { range: "Below 40", grade: "F", points: "0", status: "Fail" },
-  ];
+  const filteredSubjects = databaseSubjects.filter((subject) => {
+    const query = subjectSearch.trim().toLowerCase();
+    const matchesSearch = !query || [subject.name, subject.description, ...(subject.syllabus || [])].some((value) => String(value || "").toLowerCase().includes(query));
+    const matchesType = !subjectType || subject.type?.some((type) => type.toLowerCase() === subjectType.toLowerCase());
+    const matchesDepartment = !subjectDepartment || !subject.departments?.length || subject.departments.some((department) => (typeof department === "string" ? department : department?.name)?.toLowerCase() === subjectDepartment.toLowerCase());
+    return matchesSearch && matchesType && matchesDepartment;
+  });
 
   const admission = databaseAcademic?.admission;
   const databaseEligibility = Array.isArray(admission?.eligibility) ? admission.eligibility.filter((item) => item?.title || item?.description) : [];
@@ -231,67 +193,19 @@ export default function AcademicsPage({ onNavigate }) {
               <h2 className="text-[15px] font-bold uppercase tracking-wider">{databaseSubjects.length ? "Subjects & Syllabus" : "Syllabus & Curriculum Structure"}</h2>
             </div>
             {databaseSubjects.length ? <div>
+              <div className="grid gap-3 border-b border-gray-100 p-4 sm:grid-cols-3">
+                <input value={subjectSearch} onChange={(event) => setSubjectSearch(event.target.value)} placeholder="Search subjects and syllabus" className="rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+                <select value={subjectDepartment} onChange={(event) => setSubjectDepartment(event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"><option value="">All departments</option>{subjectDepartments.map((department) => <option key={department} value={department}>{department}</option>)}</select>
+                <select value={subjectType} onChange={(event) => setSubjectType(event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"><option value="">All subject types</option>{subjectTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select>
+              </div>
               <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] border-collapse text-[13px]">
                 <thead className="border-b border-gray-200 bg-[#f6f3ea] text-[#0b1f5e]"><tr><th className="p-3 text-left">Subject</th><th className="p-3 text-left">Departments</th><th className="p-3 text-left">Type</th><th className="p-3 text-left">Description / Syllabus</th></tr></thead>
-                <tbody>{databaseSubjects.map((subject, index) => <tr key={subject._id || index} className="border-b border-gray-200 align-top hover:bg-gray-50"><td className="p-3 font-bold text-[#0b1f5e]">{subject.name}</td><td className="p-3 text-gray-700">{subject.departments?.length ? subject.departments.join(", ") : "All departments"}</td><td className="p-3 text-gray-700">{subject.type?.join(", ") || "—"}</td><td className="p-3 text-gray-700">{subject.description && <p>{subject.description}</p>}{subject.syllabus?.length > 0 && <ul className="mt-1 list-disc space-y-1 pl-5">{subject.syllabus.map((unit, unitIndex) => <li key={unitIndex}>{unit}</li>)}</ul>}{!subject.description && !subject.syllabus?.length && "—"}</td></tr>)}</tbody>
+                <tbody>{filteredSubjects.map((subject, index) => { const syllabus = (subject.syllabus || []).filter((unit) => String(unit || "").trim() && !/^[-–—]+$/.test(String(unit).trim())); const description = String(subject.description || "").trim(); return <tr key={subject._id || index} className="border-b border-gray-200 align-top hover:bg-gray-50"><td className="p-3 font-bold text-[#0b1f5e]">{subject.name}</td><td className="p-3 text-gray-700">{subject.departments?.length ? subject.departments.map((department) => typeof department === "string" ? department : department?.name || department?.code).filter(Boolean).join(", ") : "All departments"}</td><td className="p-3 text-gray-700">{subject.type?.join(", ") || "—"}</td><td className="p-3 text-gray-700">{description && !/^[-–—]+$/.test(description) && <p>{description}</p>}{syllabus.length > 0 && <ul className="mt-1 list-disc space-y-1 pl-5">{syllabus.map((unit, unitIndex) => <li key={unitIndex}>{unit}</li>)}</ul>}</td></tr>; })}</tbody>
               </table>
               </div>
               {curriculumUrl && <div className="border-t border-gray-100 p-5 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(curriculumUrl) ? <a href={curriculumUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open curriculum and syllabus</a> : <p className="whitespace-pre-line">{curriculumUrl}</p>}</div>}
-            </div> : curriculumUrl ? <div className="p-6 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(curriculumUrl) ? <a href={curriculumUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open curriculum and syllabus</a> : <p className="whitespace-pre-line">{curriculumUrl}</p>}</div> : <div className="overflow-x-auto">
-              <table className="w-full text-[13px] border-collapse">
-                <thead className="bg-[#f6f3ea] text-[#0b1f5e] border-b border-gray-200">
-                  <tr>
-                    <th className="text-left p-3 font-semibold border-r border-gray-200 sticky left-0 bg-[#f6f3ea]">Branch</th>
-                    <th className="text-left p-3 font-semibold border-r border-gray-200">Semester 1 & 2</th>
-                    <th className="text-left p-3 font-semibold border-r border-gray-200">Semester 3</th>
-                    <th className="text-left p-3 font-semibold border-r border-gray-200">Semester 4</th>
-                    <th className="text-left p-3 font-semibold border-r border-gray-200">Semester 5</th>
-                    <th className="text-left p-3 font-semibold">Semester 6</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {syllabusData.map((row, i) => (
-                    <tr key={i} className="border-b border-gray-200 last:border-0 hover:bg-gray-50 transition-colors">
-                      <td className="p-3 border-r border-gray-200 font-bold text-[#0b1f5e] bg-white sticky left-0">{row.branch}</td>
-                      <td className="p-3 border-r border-gray-200 text-gray-700">{row.sem1}</td>
-                      <td className="p-3 border-r border-gray-200 text-gray-700">{row.sem3}</td>
-                      <td className="p-3 border-r border-gray-200 text-gray-700">{row.sem4}</td>
-                      <td className="p-3 border-r border-gray-200 text-gray-700">{row.sem5}</td>
-                      <td className="p-3 text-gray-700">{row.sem6}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>}
-          </section>
-
-          {/* Grading System */}
-          <section className="bg-white border border-gray-200 overflow-hidden">
-            <div className="bg-[#0f172b] text-white px-5 py-3 border-b border-gray-200 flex items-center gap-2">
-              <Award className="w-4 h-4 text-[#FF9933]" />
-              <h2 className="text-[15px] font-bold uppercase tracking-wider">Grading System (As per SBTE Bihar)</h2>
-            </div>
-            <table className="w-full text-[13px] border-collapse">
-              <thead className="bg-[#f6f3ea] text-[#0b1f5e] border-b border-gray-200">
-                <tr>
-                  <th className="text-left p-3 font-semibold border-r border-gray-200">Marks Range (%)</th>
-                  <th className="text-left p-3 font-semibold border-r border-gray-200">Grade</th>
-                  <th className="text-left p-3 font-semibold border-r border-gray-200">Grade Points</th>
-                  <th className="text-left p-3 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gradingSystem.map((row, i) => (
-                  <tr key={i} className="border-b border-gray-200 last:border-0 hover:bg-gray-50 transition-colors">
-                    <td className="p-3 border-r border-gray-200 text-gray-700 font-medium">{row.range}</td>
-                    <td className="p-3 border-r border-gray-200 text-[#0b1f5e] font-bold text-[16px]">{row.grade}</td>
-                    <td className="p-3 border-r border-gray-200 text-gray-700">{row.points}</td>
-                    <td className="p-3 text-gray-700">{row.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            </div> : curriculumUrl ? <div className="p-6 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(curriculumUrl) ? <a href={curriculumUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open curriculum and syllabus</a> : <p className="whitespace-pre-line">{curriculumUrl}</p>}</div> : <p className="p-6 text-sm text-gray-500">No subject or curriculum records are available yet.</p>}
           </section>
 
           {/* Academic Calendar */}
@@ -300,20 +214,7 @@ export default function AcademicsPage({ onNavigate }) {
               <CalendarDays className="w-4 h-4 text-[#FF9933]" />
               <h2 className="text-[15px] font-bold uppercase tracking-wider">Academic Calendar</h2>
             </div>
-            {databaseAcademic?.academicCalendar ? <div className="whitespace-pre-line p-5 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(databaseAcademic.academicCalendar) ? <a href={databaseAcademic.academicCalendar} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open academic calendar</a> : databaseAcademic.academicCalendar}</div> : <ul className="divide-y divide-gray-100">
-              {calendarData.map((item, i) => (
-                <li key={i} className="flex items-center gap-4 p-4 hover:bg-gray-50 transition-colors">
-                  <div className="w-16 h-16 flex-shrink-0 flex flex-col items-center justify-center bg-[#f6f3ea] border border-gray-200 text-[#0b1f5e]">
-                    <span className="text-[11px] font-bold uppercase">{item.month}</span>
-                    <span className="text-[18px] font-extrabold leading-none mt-1">{i + 1}</span>
-                  </div>
-                  <div>
-                    <h4 className="text-[15px] font-bold text-[#0b1f5e]">{item.event}</h4>
-                    <p className="text-[12px] text-gray-500 mt-0.5">Scheduled Date: {item.date}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>}
+            {databaseAcademic?.academicCalendar ? <div className="whitespace-pre-line p-5 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(databaseAcademic.academicCalendar) ? <a href={databaseAcademic.academicCalendar} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open academic calendar</a> : databaseAcademic.academicCalendar}</div> : <p className="p-5 text-sm text-gray-500">No academic calendar has been added yet.</p>}
           </section>
 
         </main>
