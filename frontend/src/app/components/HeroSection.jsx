@@ -38,6 +38,20 @@ function StatusPill({ type }) {
   return <span className={`px-2.5 py-1 text-[10px] font-bold rounded-full tracking-wider ${map[type] || map.OLD}`}>{type}</span>;
 }
 
+const sampleSbteNotices = [
+  { title: "Diploma Semester II/I, IV & VI Examination 2026 (Even) Re-Evaluation Results", date: "05 Aug 2026", tag: "IMP", link: "https://sbteonline.bihar.gov.in/outer/result" },
+  { title: "TECHINNOVATIVE-2026", date: "27 Jun 2026", tag: "IMP", link: "https://sbte.bihar.gov.in/uploads/1785930469266TECHINNOVATIVE-2026_compressed.pdf" },
+  { title: "Detail Notice for Choice of DECE[LE]-2026", date: "22 Jun 2026", tag: "IMP", link: "https://sbte.bihar.gov.in/uploads/1782103984019ADV_DLE26_05.pdf" },
+  { title: "Detail Notice for Choice Filling of DCECE[PE]-2026", date: "21 Jun 2026", tag: "IMP", link: "https://sbte.bihar.gov.in/uploads/1782103338893ADV_DCECE26_07.pdf" },
+];
+
+function normalizeFacilityFeatures(features) {
+  return (Array.isArray(features) ? features : [features])
+    .flatMap((feature) => String(feature || "").split(/[\r\n•●▪◦]+/))
+    .map((feature) => feature.trim())
+    .filter(Boolean);
+}
+
 function ReadMoreText({ text, className = "", limit = 220, alignActionRight = false }) {
   const [expanded, setExpanded] = useState(false);
   const content = typeof text === "string" ? text : "";
@@ -123,7 +137,7 @@ export default function HeroSection() {
       meta: [event.time, event.venue].filter(Boolean).join(" · "),
     }))
     : [];
-  const homeNotices = displayEvents;
+  const homeNotices = displayEvents.length ? displayEvents : sampleSbteNotices;
   const aboutMissions = Array.isArray(databaseAbout?.mission)
     ? databaseAbout.mission.filter(Boolean)
     : [];
@@ -361,9 +375,7 @@ export default function HeroSection() {
                 </div>
                 <div>
                   <div className="text-[12px] font-bold uppercase tracking-wider text-[#FF9933] mb-3">Principal's Message</div>
-                  <p className="text-[15px] text-white/90 leading-relaxed italic mb-4">
-                    {databaseAbout?.principalMessage || "No principal message has been added yet."}
-                  </p>
+                  <ReadMoreText text={databaseAbout?.principalMessage || "No principal message has been added yet."} limit={260} alignActionRight className="mb-4 text-[15px] italic leading-relaxed text-white/90" />
                   {databaseAbout?.principal?.name && <div className="text-[14px] font-bold text-white">— {databaseAbout.principal.name}</div>}
                 </div>
               </div>
@@ -381,7 +393,7 @@ export default function HeroSection() {
               </div>
               <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto custom-scroll">
                 {homeNotices.map((n, i) => (
-                  <a key={i} href="#" className="group flex items-start gap-3 p-3 rounded-2xl hover:bg-slate-50 transition-all duration-200 cursor-pointer">
+                  <a key={n._id || n.id || i} href={n.link || "/notices"} target={n.link ? "_blank" : undefined} rel={n.link ? "noreferrer" : undefined} className="group flex items-start gap-3 p-3 rounded-2xl hover:bg-slate-50 transition-all duration-200 cursor-pointer">
                     <StatusPill type={n.tag} />
                     <div className="flex-1">
                       <div className="text-[14px] text-[#0b1f5e] font-semibold leading-snug group-hover:text-indigo-600 transition-colors">{n.title}</div>
@@ -395,9 +407,9 @@ export default function HeroSection() {
                 ))}
               </div>
               <div className="px-5 py-4 bg-slate-50 border-t border-slate-100">
-                <a href="#" className="text-[14px] font-bold text-[#0b1f5e] hover:text-indigo-600 transition-colors flex items-center justify-center gap-2 bg-white rounded-full py-2 border border-slate-200 hover:border-indigo-200">
+                <button type="button" onClick={() => navigate("/notices")} className="w-full text-[14px] font-bold text-[#0b1f5e] hover:text-indigo-600 transition-colors flex items-center justify-center gap-2 bg-white rounded-full py-2 border border-slate-200 hover:border-indigo-200">
                   View All Notices <Icon.ArrowRight className="w-4 h-4" />
-                </a>
+                </button>
               </div>
             </div>
           </aside>
@@ -443,18 +455,18 @@ export default function HeroSection() {
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider text-emerald-700"><Icon.Building className="h-3.5 w-3.5" /> Campus Facilities</div>
             <h2 className="text-[32px] font-extrabold text-[#0b1f5e] sm:text-[40px]" style={{ letterSpacing: "-0.02em" }}>Explore our campus resources.</h2>
           </div>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid auto-rows-fr gap-6 md:grid-cols-2 lg:grid-cols-3">
             {databaseFacilities.map((facility) => {
               const location = facility.location ? [facility.location.type, facility.location.place, facility.location.floor, facility.location.room].filter(Boolean).join(" · ") : "";
-              return <article key={facility._id || facility.name} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                {facility.images?.[0] && <img src={facility.images[0]} alt={facility.name} loading="lazy" className="h-48 w-full object-cover" />}
-                <div className="p-5">
-                  {facility.category && <span className="mb-2 inline-block rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">{facility.category}</span>}
-                  <h3 className="text-[18px] font-extrabold text-[#0b1f5e]">{facility.name}</h3>
+              const featureList = normalizeFacilityFeatures(facility.features);
+              return <article key={facility._id || facility.name} className="flex h-full min-h-[240px] flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="flex flex-1 flex-col p-5">
+                  {facility.category && <span className="mb-2 inline-flex w-fit rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">{facility.category}</span>}
+                  <h3 className="min-h-14 text-[18px] font-extrabold leading-snug text-[#0b1f5e]">{facility.name}</h3>
                   {facility.description && <ReadMoreText text={facility.description} limit={200} className="mt-2 text-[13px] leading-6 text-slate-600" />}
                   {location && <p className="mt-3 text-[12px] font-medium text-slate-500">{location}</p>}
                   {facility.availability && <p className="mt-1 text-[11px] text-slate-500">{[facility.availability.status, facility.availability.days?.join(", "), facility.availability.openingTime && facility.availability.closingTime ? `${facility.availability.openingTime}–${facility.availability.closingTime}` : facility.availability.openingTime || facility.availability.closingTime].filter(Boolean).join(" · ")}</p>}
-                  {facility.features?.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-[12px] text-slate-600">{facility.features.map((feature, index) => <li key={index}>{feature}</li>)}</ul>}
+                  {featureList.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-[12px] text-slate-600">{featureList.map((feature, index) => <li key={index}>{feature}</li>)}</ul>}
                   {facility.inCharge?.name && <p className="mt-3 text-[12px] text-slate-600">In charge: {facility.inCharge.name}{facility.inCharge.designation ? ` · ${facility.inCharge.designation}` : ""}</p>}
                   {(facility.contact?.phone || facility.contact?.email || facility.contact?.additionalInfo) && <p className="mt-2 text-[12px] text-slate-500">{[facility.contact.phone, facility.contact.email, facility.contact.additionalInfo].filter(Boolean).join(" · ")}</p>}
                 </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, FileText, Download, Search, Calendar, Archive, Filter, ChevronRight, Phone, Mail, MapPin } from "lucide-react";
+import { Bell, FileText, Download, Search, Calendar, Filter, ChevronRight, Phone, Mail, MapPin } from "lucide-react";
 import api from "../../services/api";
 import { unwrapApiData } from "../../services/publicContent";
 
@@ -49,12 +49,19 @@ export default function NoticePage() {
   const categories = ["All", "Admission", "Examination", "Academic", "Scholarship", "Events", "Recruitment", "General"];
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
 
   const filteredNotices = allNotices.filter(notice => {
     const matchesCategory = activeCategory === "All" || notice.category === activeCategory;
     const matchesSearch = (notice.title || "").toLowerCase().includes(searchQuery.toLowerCase()) || (notice.desc || "").toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredNotices.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageNotices = filteredNotices.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const firstVisibleNotice = filteredNotices.length ? (currentPage - 1) * pageSize + 1 : 0;
+  const lastVisibleNotice = Math.min(currentPage * pageSize, filteredNotices.length);
 
   const tagStyles = {
     NEW: "bg-red-600 text-white",
@@ -108,7 +115,7 @@ export default function NoticePage() {
                   type="text" 
                   placeholder="Search notices..." 
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
                   className="w-full pl-10 pr-4 py-2.5 border border-gray-300 text-[14px] focus:outline-none focus:border-[#0b1f5e]"
                 />
                 <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -122,7 +129,7 @@ export default function NoticePage() {
               {categories.map((cat) => (
                 <button 
                   key={cat}
-                  onClick={() => setActiveCategory(cat)}
+                  onClick={() => { setActiveCategory(cat); setPage(1); }}
                   className={`px-3 py-1.5 text-[12px] font-semibold border transition-colors uppercase tracking-wider ${
                     activeCategory === cat 
                       ? "bg-[#0f172b] text-white border-[#0b1f5e]" 
@@ -147,7 +154,7 @@ export default function NoticePage() {
             
             <ul className="divide-y divide-gray-100">
               {filteredNotices.length > 0 ? (
-                filteredNotices.map((n) => (
+                pageNotices.map((n) => (
                   <li key={n.id} className="group flex flex-col sm:flex-row items-start hover:bg-[#FFF4E5] transition-colors p-4 gap-4">
                     {/* Date Block */}
                     <div className="flex-shrink-0 w-16 h-16 border border-gray-200 flex flex-col items-center justify-center bg-[#f6f3ea] group-hover:bg-white">
@@ -188,12 +195,11 @@ export default function NoticePage() {
             
             {/* Pagination */}
             <div className="bg-gray-50 border-t border-gray-200 px-4 py-3 flex items-center justify-between text-[13px]">
-              <span className="text-gray-600">Showing 1 to {filteredNotices.length} of {allNotices.length} entries</span>
+              <span className="text-gray-600">Showing {firstVisibleNotice} to {lastVisibleNotice} of {filteredNotices.length} entries</span>
               <div className="flex gap-1">
-                <button className="px-3 py-1 border border-gray-300 text-gray-600 hover:bg-white disabled:opacity-50" disabled>Prev</button>
-                <button className="px-3 py-1 border border-[#0b1f5e] bg-[#0f172b] text-white">1</button>
-                <button className="px-3 py-1 border border-gray-300 text-[#0b1f5e] hover:bg-white">2</button>
-                <button className="px-3 py-1 border border-gray-300 text-gray-600 hover:bg-white">Next</button>
+                <button type="button" onClick={() => setPage(currentPage - 1)} className="px-3 py-1 border border-gray-300 text-gray-600 hover:bg-white disabled:opacity-50" disabled={currentPage === 1}>Prev</button>
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => <button key={pageNumber} type="button" onClick={() => setPage(pageNumber)} aria-current={currentPage === pageNumber ? "page" : undefined} className={`px-3 py-1 border ${currentPage === pageNumber ? "border-[#0b1f5e] bg-[#0f172b] text-white" : "border-gray-300 text-[#0b1f5e] hover:bg-white"}`}>{pageNumber}</button>)}
+                <button type="button" onClick={() => setPage(currentPage + 1)} className="px-3 py-1 border border-gray-300 text-gray-600 hover:bg-white disabled:opacity-50" disabled={currentPage === totalPages}>Next</button>
               </div>
             </div>
           </div>
@@ -202,24 +208,6 @@ export default function NoticePage() {
         {/* ----------- RIGHT SIDEBAR ----------- */}
         <aside className="space-y-6">
           
-          {/* Notice Archives */}
-          <div className="bg-white border border-gray-200">
-            <div className="bg-[#0f172b] text-white px-4 py-3 border-b border-gray-200 flex items-center gap-2">
-              <Archive className="w-4 h-4 text-[#FF9933]" />
-              <h3 className="text-[14px] font-bold uppercase tracking-wider">Notice Archives</h3>
-            </div>
-            <ul className="divide-y divide-gray-100">
-              {["2025", "2024", "2023", "2022", "2021", "2020", "2019"].map((year) => (
-                <li key={year}>
-                  <a href="#" className="flex items-center justify-between p-3 text-[13px] text-gray-700 hover:bg-gray-50 hover:text-[#0b1f5e] transition-colors">
-                    <span className="flex items-center gap-2"><span className="text-[#FF9933]">›</span> Year {year}</span>
-                    <span className="text-[11px] bg-gray-100 px-1.5 py-0.5 text-gray-600 font-medium">{Math.floor(Math.random() * 50) + 10}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
           {/* Quick Categories */}
           <div className="bg-white border border-gray-200">
             <div className="bg-[#0f172b] text-white px-4 py-3 border-b border-gray-200 flex items-center gap-2">

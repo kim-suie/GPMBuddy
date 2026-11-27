@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import api from "../../../services/api";
 import { unwrapApiData } from "../../../services/publicContent";
 import {
-  BookOpen,
   GraduationCap,
   Clock,
   Download,
@@ -15,46 +14,37 @@ import {
   AlertCircle,
 } from "lucide-react";
 
+function ReadMoreText({ text, limit = 220, className = "" }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!text) return null;
+  const needsToggle = text.length > limit;
+  return <div className={className}>
+    <p style={needsToggle && !expanded ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 4, overflow: "hidden" } : undefined}>{text}</p>
+    {needsToggle && <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-1 block w-full text-right text-[12px] font-semibold text-blue-700 hover:underline" aria-expanded={expanded}>{expanded ? "Read less" : "Read more"}</button>}
+  </div>;
+}
+
+function ReadMoreList({ items, renderItem, ordered = false, previewCount = 4, className = "" }) {
+  const [expanded, setExpanded] = useState(false);
+  const List = ordered ? "ol" : "ul";
+  const visibleItems = expanded ? items : items.slice(0, previewCount);
+  return <div>
+    <List className={className}>{visibleItems.map(renderItem)}</List>
+    {items.length > previewCount && <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-2 block w-full text-right text-[12px] font-semibold text-blue-700 hover:underline" aria-expanded={expanded}>{expanded ? "Read less" : "Read more"}</button>}
+  </div>;
+}
+
 export default function AcademicsPage({ onNavigate }) {
   const [databaseAcademic, setDatabaseAcademic] = useState(null);
-  const [databaseSubjects, setDatabaseSubjects] = useState([]);
-  const [subjectTypes, setSubjectTypes] = useState([]);
-  const [subjectDepartments, setSubjectDepartments] = useState([]);
-  const [subjectSearch, setSubjectSearch] = useState("");
-  const [subjectType, setSubjectType] = useState("");
-  const [subjectDepartment, setSubjectDepartment] = useState("");
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([api.get("/academics"), api.get("/subject"), api.get("/subject/getSubjectTypes"), api.get("/subject/getDepartmentNames")]).then(([academicResult, subjectsResult, typesResult, departmentsResult]) => {
-      if (!active) return;
-      if (academicResult.status === "fulfilled") {
-        const data = unwrapApiData(academicResult.value);
-        if (data && typeof data === "object") setDatabaseAcademic(data);
-      }
-      if (subjectsResult.status === "fulfilled") {
-        const data = unwrapApiData(subjectsResult.value);
-        if (Array.isArray(data)) setDatabaseSubjects(data);
-      }
-      if (typesResult.status === "fulfilled") {
-        const data = unwrapApiData(typesResult.value);
-        if (Array.isArray(data)) setSubjectTypes(data);
-      }
-      if (departmentsResult.status === "fulfilled") {
-        const data = unwrapApiData(departmentsResult.value);
-        if (Array.isArray(data)) setSubjectDepartments(data);
-      }
-    });
+    api.get("/academics").then((response) => {
+      const data = unwrapApiData(response);
+      if (active && data && typeof data === "object") setDatabaseAcademic(data);
+    }).catch(() => {});
     return () => { active = false; };
   }, []);
-
-  const filteredSubjects = databaseSubjects.filter((subject) => {
-    const query = subjectSearch.trim().toLowerCase();
-    const matchesSearch = !query || [subject.name, subject.description, ...(subject.syllabus || [])].some((value) => String(value || "").toLowerCase().includes(query));
-    const matchesType = !subjectType || subject.type?.some((type) => type.toLowerCase() === subjectType.toLowerCase());
-    const matchesDepartment = !subjectDepartment || !subject.departments?.length || subject.departments.some((department) => (typeof department === "string" ? department : department?.name)?.toLowerCase() === subjectDepartment.toLowerCase());
-    return matchesSearch && matchesType && matchesDepartment;
-  });
 
   const admission = databaseAcademic?.admission;
   const databaseEligibility = Array.isArray(admission?.eligibility) ? admission.eligibility.filter((item) => item?.title || item?.description) : [];
@@ -64,7 +54,6 @@ export default function AcademicsPage({ onNavigate }) {
     ...(Array.isArray(databaseExamination?.guidelines) ? databaseExamination.guidelines : []),
   ].filter((item, index, all) => item?.title || item?.description ? all.findIndex((other) => other?.title === item.title && other?.description === item.description) === index : false);
   const evaluationMethods = Array.isArray(databaseExamination?.evaluationMethods) ? databaseExamination.evaluationMethods.filter((item) => item?.title || item?.description) : [];
-  const curriculumUrl = databaseAcademic?.curriculum;
 
   return (
     <div className="bg-[#f6f3ea] text-[#0b1f5e] font-roboto min-h-screen" style={{ fontFamily: "'Roboto', system-ui, sans-serif" }}>
@@ -84,7 +73,7 @@ export default function AcademicsPage({ onNavigate }) {
           
           <div className="flex items-center gap-5 border-l-4 border-[#FF9933] pl-5">
             <div className="w-16 h-16 flex items-center justify-center text-[#FF9933] border border-[#FF9933]/30 bg-white/5">
-              <BookOpen className="w-9 h-9" />
+              <GraduationCap className="w-9 h-9" />
             </div>
             <div>
               <h1 className="text-[26px] sm:text-[32px] font-bold leading-tight uppercase tracking-wide">
@@ -136,7 +125,7 @@ export default function AcademicsPage({ onNavigate }) {
             <div className="p-6 grid md:grid-cols-2 gap-6">
               <div>
                 <h3 className="text-[16px] font-bold text-[#0b1f5e] mb-3 border-b border-gray-200 pb-2">Eligibility Criteria</h3>
-                {admission?.description && <p className="mb-3 text-[14px] leading-relaxed text-gray-600">{admission.description}</p>}
+                {admission?.description && <ReadMoreText text={admission.description} limit={220} className="mb-3 text-[14px] leading-relaxed text-gray-600" />}
                 <ul className="space-y-2 text-[14px] text-gray-700 text-justify">
                   {databaseEligibility.length ? databaseEligibility.map((item, index) => <li key={index} className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-[#138808] flex-shrink-0 mt-1" /><span>{item.title}{item.description ? `: ${item.description}` : ""}</span></li>) : <>
                     <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-[#138808] flex-shrink-0 mt-1" /> Passed 10th (Matriculation) from a recognized board.</li>
@@ -162,9 +151,9 @@ export default function AcademicsPage({ onNavigate }) {
                 </div>
               </div>
               {(admission?.steps?.length || admission?.requiredDocuments?.length || admission?.fees?.length || admission?.officialLink) && <div className="md:col-span-2 grid gap-6 border-t border-gray-200 pt-5 md:grid-cols-2">
-                {admission?.steps?.length > 0 && <div><h3 className="mb-3 border-b border-gray-200 pb-2 text-[16px] font-bold text-[#0b1f5e]">Admission steps</h3><ol className="list-decimal space-y-2 pl-5 text-[14px] text-gray-700">{admission.steps.map((step, index) => <li key={index}><b>{step.title}</b>{step.description ? ` — ${step.description}` : ""}</li>)}</ol></div>}
+                {admission?.steps?.length > 0 && <div><h3 className="mb-3 border-b border-gray-200 pb-2 text-[16px] font-bold text-[#0b1f5e]">Admission steps</h3><ReadMoreList items={admission.steps} ordered previewCount={2} className="list-decimal space-y-2 pl-5 text-[14px] text-gray-700" renderItem={(step, index) => <li key={index}><b>{step.title}</b>{step.description ? ` — ${step.description}` : ""}</li>} /></div>}
                 <div className="space-y-5">
-                  {admission.requiredDocuments?.length > 0 && <div><h3 className="mb-2 text-[14px] font-bold text-[#0b1f5e]">Required documents</h3><ul className="list-disc space-y-1 pl-5 text-[13px] text-gray-700">{admission.requiredDocuments.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {admission.requiredDocuments?.length > 0 && <div><h3 className="mb-2 text-[14px] font-bold text-[#0b1f5e]">Required documents</h3><ReadMoreList items={admission.requiredDocuments} previewCount={5} className="list-disc space-y-1 pl-5 text-[13px] text-gray-700" renderItem={(item, index) => <li key={index}>{item}</li>} /></div>}
                   {admission.fees?.length > 0 && <div><h3 className="mb-2 text-[14px] font-bold text-[#0b1f5e]">Fees</h3><ul className="space-y-1 text-[13px] text-gray-700">{admission.fees.map((item, index) => <li key={index}>{item.description}{item.amount ? ` — ${item.amount}` : ""}{item.mode ? ` (${item.mode})` : ""}</li>)}</ul></div>}
                   {admission.officialLink && <a href={admission.officialLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[13px] font-bold text-blue-700 underline">Official admission information</a>}
                 </div>
@@ -185,28 +174,6 @@ export default function AcademicsPage({ onNavigate }) {
               </div>
             </section>;
           })}
-
-          {/* Syllabus Table */}
-          <section className="bg-white border border-gray-200 overflow-hidden">
-            <div className="bg-[#0f172b] text-white px-5 py-3 border-b border-gray-200 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#FF9933]" />
-              <h2 className="text-[15px] font-bold uppercase tracking-wider">{databaseSubjects.length ? "Subjects & Syllabus" : "Syllabus & Curriculum Structure"}</h2>
-            </div>
-            {databaseSubjects.length ? <div>
-              <div className="grid gap-3 border-b border-gray-100 p-4 sm:grid-cols-3">
-                <input value={subjectSearch} onChange={(event) => setSubjectSearch(event.target.value)} placeholder="Search subjects and syllabus" className="rounded-lg border border-gray-200 px-3 py-2 text-sm" />
-                <select value={subjectDepartment} onChange={(event) => setSubjectDepartment(event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"><option value="">All departments</option>{subjectDepartments.map((department) => <option key={department} value={department}>{department}</option>)}</select>
-                <select value={subjectType} onChange={(event) => setSubjectType(event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"><option value="">All subject types</option>{subjectTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select>
-              </div>
-              <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-[13px]">
-                <thead className="border-b border-gray-200 bg-[#f6f3ea] text-[#0b1f5e]"><tr><th className="p-3 text-left">Subject</th><th className="p-3 text-left">Departments</th><th className="p-3 text-left">Type</th><th className="p-3 text-left">Description / Syllabus</th></tr></thead>
-                <tbody>{filteredSubjects.map((subject, index) => { const syllabus = (subject.syllabus || []).filter((unit) => String(unit || "").trim() && !/^[-–—]+$/.test(String(unit).trim())); const description = String(subject.description || "").trim(); return <tr key={subject._id || index} className="border-b border-gray-200 align-top hover:bg-gray-50"><td className="p-3 font-bold text-[#0b1f5e]">{subject.name}</td><td className="p-3 text-gray-700">{subject.departments?.length ? subject.departments.map((department) => typeof department === "string" ? department : department?.name || department?.code).filter(Boolean).join(", ") : "All departments"}</td><td className="p-3 text-gray-700">{subject.type?.join(", ") || "—"}</td><td className="p-3 text-gray-700">{description && !/^[-–—]+$/.test(description) && <p>{description}</p>}{syllabus.length > 0 && <ul className="mt-1 list-disc space-y-1 pl-5">{syllabus.map((unit, unitIndex) => <li key={unitIndex}>{unit}</li>)}</ul>}</td></tr>; })}</tbody>
-              </table>
-              </div>
-              {curriculumUrl && <div className="border-t border-gray-100 p-5 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(curriculumUrl) ? <a href={curriculumUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open curriculum and syllabus</a> : <p className="whitespace-pre-line">{curriculumUrl}</p>}</div>}
-            </div> : curriculumUrl ? <div className="p-6 text-[14px] leading-7 text-gray-700">{/^https?:\/\//i.test(curriculumUrl) ? <a href={curriculumUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open curriculum and syllabus</a> : <p className="whitespace-pre-line">{curriculumUrl}</p>}</div> : <p className="p-6 text-sm text-gray-500">No subject or curriculum records are available yet.</p>}
-          </section>
 
           {/* Academic Calendar */}
           <section className="bg-white border border-gray-200">

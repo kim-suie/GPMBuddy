@@ -24,6 +24,13 @@ import {
 import api from "../../services/api";
 import { departmentRouteId, getFacultyImageUrl, unwrapApiData } from "../../services/publicContent";
 
+function normalizeFacilityFeatures(features) {
+  return (Array.isArray(features) ? features : [features])
+    .flatMap((feature) => String(feature || "").split(/[\r\n•●▪◦]+/))
+    .map((feature) => feature.trim())
+    .filter(Boolean);
+}
+
 function FacultyPhoto({ src, name }) {
   const [failed, setFailed] = useState(false);
 
@@ -81,6 +88,26 @@ function ExpandableText({ text, lines = 3 }) {
       )}
     </div>
   );
+}
+
+function ExpandableList({ items, previewCount = 3 }) {
+  const [expanded, setExpanded] = useState(false);
+  const visibleItems = expanded ? items : items.slice(0, previewCount);
+  return <div>
+    <ul className="list-disc space-y-2 pl-5 text-[13px] leading-relaxed text-gray-600">{visibleItems.map((item, index) => <li key={index}>{item}</li>)}</ul>
+    {items.length > previewCount && <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-2 block w-full text-right text-[12px] font-semibold text-sky-700 hover:text-sky-900 hover:underline" aria-expanded={expanded}>{expanded ? "Read less" : "Read more"}</button>}
+  </div>;
+}
+
+function facultyTitles(member) {
+  const rawTitles = Array.isArray(member.designations) ? member.designations : [member.designation || ""];
+  const joinedTitles = rawTitles.join(" ").toLowerCase();
+  return [
+    /\blecturer\b/.test(joinedTitles) && "Lecturer",
+    /\bhod\b|head\s+of\s+department/.test(joinedTitles) && "HOD",
+    /\bprincipal\b/.test(joinedTitles) && "Principal",
+    /\bdean\b/.test(joinedTitles) && "Dean",
+  ].filter(Boolean).join(", ");
 }
 
 export default function DepartmentPage() {
@@ -169,7 +196,7 @@ export default function DepartmentPage() {
       : databaseDepartment?.mission ? [String(databaseDepartment.mission)] : [missing],
     faculty: databaseFaculty.map((member) => ({
       name: member.name,
-      role: Array.isArray(member.designations) && member.designations.length ? member.designations.join(", ") : missing,
+      role: facultyTitles(member),
       image: getFacultyImageUrl(member, api.defaults.baseURL),
       qualification: member.qualification || [],
       specialization: member.specialization || [],
@@ -185,7 +212,7 @@ export default function DepartmentPage() {
       location: facility.location ? [facility.location.type, facility.location.place, facility.location.floor, facility.location.room].filter(Boolean).join(" · ") || missing : missing,
       availability: facility.availability || null,
       contact: facility.contact || null,
-      features: facility.features || [],
+      features: normalizeFacilityFeatures(facility.features),
       inCharge: facility.inCharge || null,
     })),
     peo: Array.isArray(databaseDepartment?.peo) && databaseDepartment.peo.length ? databaseDepartment.peo.filter(Boolean) : [missing],
@@ -269,32 +296,31 @@ export default function DepartmentPage() {
         <main className="contents">
           
           {/* About Section */}
-          <section className="order-1 self-start bg-white border border-gray-200 lg:col-start-1 lg:row-start-1">
+          <section className="order-1 self-start border border-gray-200 bg-white lg:col-start-1 lg:row-start-1">
             <div className="bg-[#0f172b] text-white px-5 py-3 border-b border-gray-200 flex items-center gap-2">
               <FileText className="w-4 h-4 text-[#FF9933]" />
               <h2 className="text-[15px] font-bold uppercase tracking-wider">About the Department</h2>
             </div>
-            <div className="p-6">
-              <p className="text-gray-700 text-[14px] leading-relaxed text-justify">{data.desc}</p>
-            </div>
-            
-            {/* Vision & Mission inside About Box */}
-            <div className="grid md:grid-cols-2 border-t border-gray-200 divide-x divide-gray-200">
-              <div className="p-6">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <Eye className="w-5 h-5 text-[#138808]" />
-                  <h3 className="text-[14px] font-bold text-[#0b1f5e] uppercase">Vision</h3>
-                </div>
-                <p className="text-[13px] text-gray-600 leading-relaxed text-justify">{data.vision}</p>
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                  <Target className="w-5 h-5 text-[#FF9933]" />
-                  <h3 className="text-[14px] font-bold text-[#0b1f5e] uppercase">Mission</h3>
-                </div>
-                 {Array.isArray(data.mission)
-                   ? <ul className="list-disc space-y-2 pl-5 text-[13px] text-gray-600 leading-relaxed">{data.mission.map((item, index) => <li key={index}><ExpandableText text={item} /></li>)}</ul>
-                   : <ExpandableText text={data.mission} lines={4} />}
+            <div className="space-y-4 p-5 sm:p-6">
+              <article className="rounded-xl border border-slate-100 bg-slate-50 p-5">
+                <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wider text-slate-500">Department overview</h3>
+                <p className="text-justify text-[14px] leading-relaxed text-gray-700">{data.desc}</p>
+              </article>
+              <div className="grid gap-4 md:grid-cols-2">
+                <article className="h-full rounded-xl border border-gray-200 p-5">
+                  <div className="mb-3 flex items-center gap-2 border-b border-gray-200 pb-2">
+                    <Eye className="h-5 w-5 text-[#138808]" />
+                    <h3 className="text-[14px] font-bold uppercase text-[#0b1f5e]">Vision</h3>
+                  </div>
+                  <p className="text-justify text-[13px] leading-relaxed text-gray-600">{data.vision}</p>
+                </article>
+                <article className="h-full rounded-xl border border-gray-200 p-5">
+                  <div className="mb-3 flex items-center gap-2 border-b border-gray-200 pb-2">
+                    <Target className="h-5 w-5 text-[#FF9933]" />
+                    <h3 className="text-[14px] font-bold uppercase text-[#0b1f5e]">Mission</h3>
+                  </div>
+                  {Array.isArray(data.mission) ? <ExpandableList items={data.mission} /> : <ExpandableText text={data.mission} lines={4} />}
+                </article>
               </div>
             </div>
           </section>
@@ -308,12 +334,20 @@ export default function DepartmentPage() {
 
           <section className="order-4 overflow-hidden border border-gray-200 bg-white lg:col-span-2">
             <div className="flex items-center gap-2 border-b border-gray-200 bg-[#0f172b] px-5 py-3 text-white"><BookMarked className="h-4 w-4 text-[#FF9933]" /><h2 className="text-[15px] font-bold uppercase tracking-wider">Subjects &amp; syllabus</h2></div>
-            <div className="divide-y divide-gray-100">
-              {databaseSubjects.length ? databaseSubjects.map((subject, index) => <article key={subject._id || index} className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-[#0b1f5e]">{subject.name || missing}</h3><span className="text-xs text-gray-500">{subject.type?.length ? subject.type.join(" · ") : missing}</span></div>
-                <p className="mt-2 text-[13px] leading-relaxed text-gray-600">{subject.description || missing}</p>
-                {subject.syllabus?.some((unit) => String(unit || "").trim() && !/^[-–—]+$/.test(String(unit).trim())) && <div className="mt-3 text-[13px] text-gray-600"><span className="font-semibold">Syllabus: </span><ul className="mt-1 list-disc space-y-1 pl-5">{subject.syllabus.filter((unit) => String(unit || "").trim() && !/^[-–—]+$/.test(String(unit).trim())).map((unit, unitIndex) => <li key={unitIndex}>{unit}</li>)}</ul></div>}
-              </article>) : <article className="p-5 text-[13px] text-gray-600">{missing}</article>}
+            <div className="grid auto-rows-fr gap-4 p-5 sm:grid-cols-2">
+              {databaseSubjects.length ? databaseSubjects.map((subject, index) => {
+                const syllabus = (subject.syllabus || []).filter((unit) => String(unit || "").trim() && !/^[-–—]+$/.test(String(unit).trim()));
+                const description = String(subject.description || "").trim();
+                const types = (subject.type || []).filter((type) => String(type || "").trim() && !/^[-–—]+$/.test(String(type).trim()));
+                return <article key={subject._id || index} className="flex h-full flex-col rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
+                    <h3 className="text-[15px] font-bold leading-snug text-[#0b1f5e]">{subject.name || "Subject"}</h3>
+                    {types.length > 0 && <span className="rounded-full bg-white px-2.5 py-1 text-right text-[10px] font-semibold text-slate-600">{types.join(" · ")}</span>}
+                  </div>
+                  {description && !/^[-–—]+$/.test(description) && <p className="mt-3 text-[13px] leading-relaxed text-gray-600">{description}</p>}
+                  {syllabus.length > 0 && <div className="mt-4 border-t border-slate-200 pt-3 text-[13px] text-gray-600"><span className="font-semibold text-[#0b1f5e]">Syllabus</span><ul className="mt-2 list-disc space-y-1 pl-5">{syllabus.map((unit, unitIndex) => <li key={unitIndex}>{unit}</li>)}</ul></div>}
+                </article>;
+              }) : <p className="text-[13px] text-gray-500">No subjects are available for this department.</p>}
             </div>
           </section>
 
@@ -323,19 +357,18 @@ export default function DepartmentPage() {
               <FlaskConical className="w-4 h-4 text-[#FF9933]" />
               <h2 className="text-[15px] font-bold uppercase tracking-wider">Laboratories & Facilities</h2>
             </div>
-            <div className="grid md:grid-cols-2 divide-x divide-gray-200">
+            <div className="grid auto-rows-fr md:grid-cols-2">
               {data.labs.map((lab, i) => (
-                <div key={i} className={`p-5 border-b border-gray-200 ${i % 2 !== 0 ? "" : "md:border-r"}`}>
-                  {lab.image && <img src={lab.image} alt={lab.name} loading="lazy" className="mb-3 h-36 w-full rounded-lg object-cover" />}
-                  {lab.category && <span className="mb-1 inline-block text-[10px] font-bold uppercase tracking-wider text-emerald-700">{lab.category}</span>}
-                  <h3 className="text-[14px] font-bold text-[#0b1f5e] mb-1.5">{lab.name}</h3>
+                <article key={i} className={`flex h-full min-h-[320px] flex-col border-b border-gray-200 p-5 ${i % 2 === 0 ? "md:border-r" : ""}`}>
+                  {lab.category && lab.category !== missing && <span className="mb-2 inline-flex w-fit rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">{lab.category}</span>}
+                  <h3 className="mb-1.5 min-h-10 text-[14px] font-bold leading-snug text-[#0b1f5e]">{lab.name}</h3>
                   <div className="text-[13px] text-gray-600 leading-relaxed"><ExpandableText text={lab.desc} lines={4} /></div>
                   <p className="mt-2 text-[12px] text-gray-500">Location: {lab.location || missing}</p>
                   <div className="mt-2 text-[12px] text-gray-500">Availability: {lab.availability ? [lab.availability.status, lab.availability.days?.join(", "), [lab.availability.openingTime, lab.availability.closingTime].filter(Boolean).join("–")].filter(Boolean).join(" · ") || missing : missing}</div>
                   <div className="mt-2 text-[12px] text-gray-600"><span className="font-semibold">Features: </span>{lab.features?.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{lab.features.map((feature, featureIndex) => <li key={featureIndex}>{feature}</li>)}</ul> : missing}</div>
                   <p className="mt-2 text-[12px] text-gray-600">In charge: {lab.inCharge?.name || missing}{lab.inCharge?.designation ? ` · ${lab.inCharge.designation}` : ""}{lab.inCharge?.contact ? ` · ${lab.inCharge.contact}` : ""}</p>
                   <p className="mt-2 text-[12px] text-gray-600">Contact: {[lab.contact?.phone, lab.contact?.email, lab.contact?.additionalInfo].filter(Boolean).join(" · ") || missing}</p>
-                </div>
+                </article>
               ))}
             </div>
           </section>
@@ -360,8 +393,8 @@ export default function DepartmentPage() {
                 {data.faculty.map((f, i) => (
                   <tr key={i} className="border-b border-gray-200 last:border-0 hover:bg-gray-50 transition-colors">
                     <td className="p-3 border-r border-gray-200 text-gray-500 font-medium">{i + 1}.</td>
-                    <td className="p-3 border-r border-gray-200 font-medium text-[#0b1f5e]"><span className="flex items-center gap-3"><FacultyPhoto src={f.image} name={f.name} />{f.name}</span>{f.qualification?.length > 0 && <p className="mt-1 text-xs font-normal text-gray-500">{f.qualification.join(", ")}</p>}{f.bio && <p className="mt-1 max-w-sm text-xs font-normal text-gray-500">{f.bio}</p>}</td>
-                    <td className="p-3 border-r border-gray-200 text-gray-700">{f.role}{f.specialization?.length > 0 && <p className="mt-1 text-xs text-gray-500">Specialization: {f.specialization.join(", ")}</p>}</td>
+                    <td className="p-3 border-r border-gray-200 font-medium text-[#0b1f5e]"><span className="flex items-center gap-3"><FacultyPhoto src={f.image} name={f.name} />{f.name}</span></td>
+                    <td className="p-3 border-r border-gray-200 text-gray-700">{f.role || missing}</td>
                   <td className="p-3 text-gray-700">{f.office || missing}</td>
                   </tr>
                 ))}
