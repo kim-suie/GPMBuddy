@@ -15,7 +15,6 @@ const facilityRoutes = require("./routes/facilityRoutes");
 const subjectRoutes = require("./routes/subjectRoutes");
 const clubRoutes = require("./routes/clubRoutes");
 const academicRoutes = require("./routes/academicRoutes");
-const clubRoutes = require("./routes/clubRoutes");
 const errorHandler = require("./middleware/errorMiddlewares");
 
 
@@ -41,7 +40,7 @@ app.use("/api/subject", subjectRoutes);
 app.use("/api/club", clubRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/academics", academicRoutes);
-app.use("/api/club", clubRoutes);
+
 
 app.use(errorHandler);
 

@@ -61,7 +61,5 @@ const clubModel = new mongoose.Schema(
 
 clubModel.index({ club: 1 });
 clubModel.index({ clubName: 1 });
-clubModel.index({ professorInCharge: 1 });
-clubModel.index({ coordinators: 1 });
 
 module.exports = mongoose.model("club", clubModel);

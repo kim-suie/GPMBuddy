@@ -8,7 +8,7 @@ export default function ClubsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadClubs = () => {
+  const loadClubs = () => { 
     setLoading(true);
     setError("");
     api.get("/club").then((response) => {

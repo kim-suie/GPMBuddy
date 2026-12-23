@@ -124,13 +124,11 @@ const CONFIG = {
   clubs: {
     endpoint: "/club", create: "/club", update: (id) => `/club/${id}`, remove: (id) => `/club/${id}`,
     fields: [
-      ["name", "Club name", "text", true], ["code", "Club code", "text", true],
-      ["category", "Category", "text", true], ["description", "Description", "textarea"],
-      ["facultyCoordinator", "Faculty coordinator ID", "text"], ["studentCoordinator", "Student coordinator ID", "text"],
-      ["members", "Student member IDs (one per line)", "list"], ["logo", "Logo URL", "url"],
-      ["vision", "Vision", "textarea"], ["mission", "Mission (one per line)", "list"],
-      ["activities", "Activities (one per line)", "list"], ["achievements", "Achievements (one per line)", "list"],
-      ["establishedDate", "Established date", "date"], ["isActive", "Status", "select"],
+      ["club", "Club", "text", true], ["clubName", "Club Name", "text", true],
+      ["aim", "Aim", "textarea"], 
+      ["professorInCharge", "Professor In-Charge", "text"], ["coordinators", "Coordinators (one per line)", "list"],
+      ["subCoordinators", "Sub-Coordinators (one per line)", "list"],
+      ["activities", "Activities (one per line)", "list"], 
     ],
   },
   aboutUs: {
@@ -252,14 +250,13 @@ const makePayload = (section, form, profile) => {
       if (!(payload[key] instanceof File)) delete payload[key];
       return;
     }
-        if (type === "files") {
+    if (type === "files") {
       const files = Array.isArray(payload[key]) ? payload[key].filter((item) => item instanceof File) : [];
       if (files.length) payload[key] = files;
       else delete payload[key];
       return;
     }
     if (type === "number") payload[key] = payload[key] === "" ? undefined : Number(payload[key]);
-    if (section === "clubs" && key === "isActive") payload[key] = payload[key] === true || payload[key] === "true";
     if (type === "list") {
       const value = payload[key];
       payload[key] = (Array.isArray(value) ? value : String(value || "").split("\n"))
@@ -535,19 +532,6 @@ export default function AdminPanel() {
     }
   };
 
-  const toggleClub = async (record) => {
-    setBusy(true);
-    setNotice("");
-    try {
-      await api.patch(`/club/${getId(record)}/status`);
-      await loadAll();
-      setNotice("Club status updated.");
-    } catch (err) {
-      setNotice(err.response?.data?.message || err.message || "Could not update club status.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const signOut = () => {
     logoutAdmin();
@@ -703,7 +687,7 @@ export default function AdminPanel() {
             <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div><h2 className="text-lg font-extrabold text-[#12203a]">{active === "faqs" ? "Frequently asked questions" : `${LABELS[active]} management`}</h2><p className="mt-1 text-[12px] text-slate-500">{active === "faqs" ? "FAQ records are stored in this browser because the backend has no FAQ API." : active === "uploads" ? "Manage file metadata and URLs. The backend does not receive file contents." : active === "admins" ? "Create and manage Admin and Super Admin accounts." : active === "aboutUs" ? "Manage the About Us content stored by the backend." : active === "departments" ? "Department records are fetched directly from the database." : `Create, update, and remove ${LABELS[active].toLowerCase()} records.`}</p></div><div className="flex gap-2"><button onClick={() => loadAll().catch((err) => setError(err.message))} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[12px] font-semibold hover:bg-slate-50"><RefreshCw size={15} /> Refresh</button>{CONFIG[active].create && <button onClick={openCreate} disabled={busy || (active === "admins" && !isSuper)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#142342] px-4 text-[12px] font-bold text-white hover:bg-[#20365e] disabled:opacity-50"><Plus size={16} /> {active === "admins" ? "Add account" : `Add ${active === "faqs" ? "FAQ" : active === "faculties" ? "faculty member" : active === "facilities" ? "Facility" : active === "clubs" ? "Club" : active === "aboutUs" ? "About Us" : active.slice(0, -1)}`}</button>}</div></div>
             <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 sm:px-6"><Search size={16} className="text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${LABELS[active].toLowerCase()}…`} className="w-full bg-transparent text-[13px] outline-none placeholder:text-slate-400" /></div>
             <div className="overflow-x-auto">
-              {filtered.length === 0 ? <div className="p-12 text-center"><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400"><BookOpen size={20} /></div><p className="text-[13px] font-semibold text-slate-700">{active === "faculties" ? "No faculty records found" : `No ${LABELS[active].toLowerCase()} found`}</p><p className="mt-1 text-[11px] text-slate-500">{active === "aboutUs" ? "No About Us record is available to edit." : active === "departments" && records.departments.length === 0 ? "The API returned no department records. Check that this account is allowed to read the department list." : "Add a record or change the search term."}</p></div> : <table className="w-full min-w-[760px] text-left text-[12px]"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3 sm:px-6">Record</th><th className="px-4 py-3">Details</th><th className="px-4 py-3">Updated</th><th className="px-5 py-3 text-right sm:px-6">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{filtered.map((record, index) => <RecordRow key={getId(record) || index} section={active} record={record} currentAdminId={profile.id} onView={() => setViewRecord({ section: active, record })} onEdit={() => openEdit(record)} onDelete={() => remove(record)} onToggle={() => toggleClub(record)} busy={busy} />)}</tbody></table>}
+              {filtered.length === 0 ? <div className="p-12 text-center"><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400"><BookOpen size={20} /></div><p className="text-[13px] font-semibold text-slate-700">{active === "faculties" ? "No faculty records found" : `No ${LABELS[active].toLowerCase()} found`}</p><p className="mt-1 text-[11px] text-slate-500">{active === "aboutUs" ? "No About Us record is available to edit." : active === "departments" && records.departments.length === 0 ? "The API returned no department records. Check that this account is allowed to read the department list." : "Add a record or change the search term."}</p></div> : <table className="w-full min-w-[760px] text-left text-[12px]"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3 sm:px-6">Record</th><th className="px-4 py-3">Details</th><th className="px-4 py-3">Updated</th><th className="px-5 py-3 text-right sm:px-6">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{filtered.map((record, index) => <RecordRow key={getId(record) || index} section={active} record={record} currentAdminId={profile.id} onView={() => setViewRecord({ section: active, record })} onEdit={() => openEdit(record)} onDelete={() => remove(record)} busy={busy} />)}</tbody></table>}
             </div>
             <div className="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-500 sm:px-6">Showing {filtered.length} of {records[active]?.length || 0} records</div>
           </section>}
@@ -870,18 +854,18 @@ function FilesInput({ value, onChange, existingCount }) {
   );
 }
 
-function RecordRow({ section, record, currentAdminId, onView, onEdit, onDelete, onToggle, busy }) {
-  const titleKey = { admins: "username", departments: "name", events: "title", faculties: "name", facilities: "name", subjects: "name", academics: "admission", clubs: "name", aboutUs: "history", faqs: "question", uploads: "fileName" }[section];
+function RecordRow({ section, record, currentAdminId, onView, onEdit, onDelete, busy }) {
+  const titleKey = { admins: "username", departments: "name", events: "title", faculties: "name", facilities: "name", subjects: "name", academics: "admission", clubs: "clubName", aboutUs: "history", faqs: "question", uploads: "fileName" }[section];
   const detailKeys = {
     admins: ["name", "designation", "role"], departments: ["code", "established", "intake"],
     events: ["date", "time", "venue"], faculties: ["designations", "department", "phone"],
     facilities: ["category", "department", "location", "availability"], subjects: ["departments", "type", "description"],
-    academics: ["registration", "enrollment", "examination"], clubs: ["code", "category", "isActive", "establishedDate"], aboutUs: ["vision", "mission", "principal"],
+    academics: ["registration", "enrollment", "examination"],  clubs: ["club", "professorInCharge", "activitiesDescription"], aboutUs: ["vision", "mission", "principal"],
     faqs: ["answer"], uploads: ["fileType", "uploadedBy", "fileUrl"],
   }[section];
   const stamp = record.updatedAt || record.createdAt;
   const isCurrentAdmin = section === "admins" && String(getId(record)) === String(currentAdminId);
-  return <tr className="align-top hover:bg-slate-50/70"><td className="max-w-[260px] px-5 py-4 sm:px-6"><b className="block truncate text-slate-800">{section === "aboutUs" ? "About Us content" : section === "academics" ? "Academic information" : formatValue(section, titleKey, record[titleKey])}</b>{section === "uploads" && record.fileUrl && <a href={record.fileUrl} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[10px] text-blue-600 hover:underline">Open file</a>}</td><td className="max-w-[360px] px-4 py-4 text-slate-600"><div className="flex flex-wrap gap-x-4 gap-y-1">{detailKeys.map((key) => <span key={key} className="max-w-[240px] truncate"><span className="text-slate-400">{key === "role" ? "Role" : key === "fileUrl" ? "URL" : key}:</span> {formatValue(section, key, record[key])}</span>)}</div></td><td className="whitespace-nowrap px-4 py-4 text-slate-500">{stamp ? new Date(stamp).toLocaleDateString() : "—"}</td><td className="whitespace-nowrap px-5 py-4 text-right sm:px-6"><div className="inline-flex items-center gap-1.5"><button onClick={onView} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white disabled:opacity-50"><Eye size={14} /> View</button><button onClick={onEdit} disabled={busy} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white disabled:opacity-50">Edit</button>{section === "clubs" && <button onClick={onToggle} disabled={busy} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white">{record.isActive === false ? "Activate" : "Deactivate"}</button>}{section !== "aboutUs" && section !== "academics" && <button onClick={onDelete} disabled={busy || isCurrentAdmin} title={isCurrentAdmin ? "You cannot delete your own account" : "Delete record"} className="inline-flex items-center gap-1 rounded-lg border border-red-100 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-50 disabled:opacity-40"><Trash2 size={13} /> Delete</button>}</div></td></tr>;
+  return <tr className="align-top hover:bg-slate-50/70"><td className="max-w-[260px] px-5 py-4 sm:px-6"><b className="block truncate text-slate-800">{section === "aboutUs" ? "About Us content" : section === "academics" ? "Academic information" : formatValue(section, titleKey, record[titleKey])}</b>{section === "uploads" && record.fileUrl && <a href={record.fileUrl} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[10px] text-blue-600 hover:underline">Open file</a>}</td><td className="max-w-[360px] px-4 py-4 text-slate-600"><div className="flex flex-wrap gap-x-4 gap-y-1">{detailKeys.map((key) => <span key={key} className="max-w-[240px] truncate"><span className="text-slate-400"> {section === "clubs" ? { club: "Club", professorInCharge: "In-charge", activitiesDescription: "Activities", }[key]: key === "role" ? "Role": key === "fileUrl" ? "URL": key}:</span> {formatValue(section, key, record[key])}</span>)}</div></td><td className="whitespace-nowrap px-4 py-4 text-slate-500">{stamp ? new Date(stamp).toLocaleDateString() : "—"}</td><td className="whitespace-nowrap px-5 py-4 text-right sm:px-6"><div className="inline-flex items-center gap-1.5"><button onClick={onView} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white disabled:opacity-50"><Eye size={14} /> View</button><button onClick={onEdit} disabled={busy} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold hover:bg-white disabled:opacity-50">Edit</button>{section !== "aboutUs" && section !== "academics" && <button onClick={onDelete} disabled={busy || isCurrentAdmin} title={isCurrentAdmin ? "You cannot delete your own account" : "Delete record"} className="inline-flex items-center gap-1 rounded-lg border border-red-100 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-50 disabled:opacity-40"><Trash2 size={13} /> Delete</button>}</div></td></tr>;
 }
 
 function RecordViewModal({ section, record, onClose, onEdit }) {
