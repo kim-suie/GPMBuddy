@@ -8,8 +8,8 @@ import Footer from "./components/Footer";
 import GPBuddyPage from "./components/GPBuddyPage";
 import DepartmentPage from "./components/DepartmentPage";
 import AcademicsPage from "./components/Pages/AcahdemicPage";
-import PlacementPage from "./components/PlacementPage";
 import NoticePage from "./components/NoticePage";
+import ClubsPage from "./components/ClubsPage";
 import Login from "./components/Login";
 import AdminPanel from "./components/Pages/AdminPannel";
 
@@ -92,8 +92,8 @@ export default function App() {
         <Route element={<StandardLayout />}>
           <Route index element={<HeroSection />} /> {/* This is the home page ("/") */}
           <Route path="academics" element={<AcademicsPage />} />
-          <Route path="placements" element={<PlacementPage />} />
           <Route path="notices" element={<NoticePage />} />
+          <Route path="clubs" element={<ClubsPage />} />
           <Route path="dept/:deptId" element={<DepartmentPage />} />
           {/* Fallback for old links or direct department URLs like /dept-cse */}
           <Route path=":pageName" element={<DynamicRouter />} /> 

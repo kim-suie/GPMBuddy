@@ -5,26 +5,14 @@ import { departmentRouteId, unwrapApiData } from "../../services/publicContent";
 
 
 // Reusing the exact same departments array for consistency
-const fallbackDepartments = [
-  { label: "Civil Engineering", id: "dept-civil" },
-  { label: "Computer Science & Engineering", id: "dept-cse" },
-  { label: "Electrical Engineering", id: "dept-electrical" },
-  { label: "Electronics Engineering", id: "dept-electronics" },
-  { label: "Mechanical Engineering", id: "dept-mechanical" },
-  { label: "Chemistry", id: "dept-chemistry" },
-  { label: "Physics", id: "dept-physics" },
-  { label: "Humanities", id: "dept-humanities" },
-  { label: "Leather Technology", id: "dept-leather" },
-];
-
 export function Footer() {
-  const [departments, setDepartments] = useState(fallbackDepartments);
+  const [departments, setDepartments] = useState([]);
 
   useEffect(() => {
     let active = true;
     api.get("/department").then((response) => {
       const rows = unwrapApiData(response);
-      if (active && Array.isArray(rows) && rows.length) {
+      if (active && Array.isArray(rows)) {
         setDepartments(rows.map((department) => ({
           label: department.name,
           id: departmentRouteId(department),
@@ -44,8 +32,8 @@ export function Footer() {
   const quickLinks = [
     { label: "Home", path: "home" },
     { label: "Academics", path: "academics" },
-    { label: "Placements", path: "placements" },
     { label: "Notices", path: "notices" },
+    { label: "Clubs", path: "clubs" },
   ];
 
   return (
